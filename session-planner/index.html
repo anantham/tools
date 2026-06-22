@@ -1,0 +1,553 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Session Planner — week time-blocking</title>
+<style>
+  :root{
+    --bg:#0f1115; --panel:#171a21; --panel2:#1d212b; --line:#2a2f3a;
+    --hour-line:#2f3542; --tick-line:#23272f; --text:#e7eaf0; --muted:#8b93a7;
+    --accent:#5b8def; --blocked:#2a2e38; --danger:#e5484d; --ok:#3fb950;
+    --radius:10px; --pxmin:1; /* px per minute */
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,sans-serif;}
+  button{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);
+    border-radius:8px;padding:6px 11px;cursor:pointer}
+  button:hover{border-color:#3a4150;background:#222735}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button.primary:hover{filter:brightness(1.08)}
+  input,select{font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--line);
+    border-radius:8px;padding:7px 9px}
+  input:focus,select:focus{outline:none;border-color:var(--accent)}
+  .muted{color:var(--muted)}
+
+  header.toolbar{display:flex;align-items:center;gap:10px;padding:10px 14px;
+    background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:30}
+  header .title{font-weight:700;font-size:16px;margin-right:6px}
+  header .spacer{flex:1}
+  header .rng{display:flex;align-items:center;gap:6px;color:var(--muted)}
+
+  .app{display:flex;height:calc(100vh - 53px)}
+  aside.tray{width:230px;flex:none;background:var(--panel);border-right:1px solid var(--line);
+    display:flex;flex-direction:column;padding:12px;gap:10px;overflow:auto}
+  aside.tray h2{font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin:2px 0}
+  #trayList{display:flex;flex-direction:column;gap:8px;min-height:40px}
+  .tray-empty{color:var(--muted);font-size:12px;border:1px dashed var(--line);border-radius:8px;
+    padding:14px;text-align:center}
+
+  .card{border-radius:9px;padding:8px 10px;cursor:grab;user-select:none;position:relative;
+    border:1px solid rgba(255,255,255,.10);box-shadow:0 1px 0 rgba(0,0,0,.25)}
+  .card .nm{font-weight:600}
+  .card .du{font-size:12px;opacity:.85}
+  .card:active{cursor:grabbing}
+
+  main.calendar{flex:1;display:flex;flex-direction:column;min-width:0}
+  .cal-head{display:grid;grid-template-columns:56px repeat(7,1fr);
+    background:var(--panel);border-bottom:1px solid var(--line)}
+  .cal-head .dh{padding:8px 6px;text-align:center;border-left:1px solid var(--line);font-weight:600}
+  .cal-head .dh small{display:block;color:var(--muted);font-weight:400;font-size:11px}
+  .cal-head .corner{}
+
+  .cal-body{flex:1;overflow:auto;position:relative}
+  .grid{display:grid;grid-template-columns:56px repeat(7,1fr);position:relative}
+  .time-axis{position:relative}
+  .time-axis .hl{position:absolute;right:6px;color:var(--muted);font-size:11px;transform:translateY(-50%)}
+  .days-wrap{display:contents}
+  .day-col{position:relative;border-left:1px solid var(--line);
+    background-image:
+      repeating-linear-gradient(to bottom,transparent 0,transparent 59px,var(--hour-line) 59px,var(--hour-line) 60px),
+      repeating-linear-gradient(to bottom,transparent 0,transparent 14px,var(--tick-line) 14px,var(--tick-line) 15px);
+    background-position:0 0;}
+
+  .block{position:absolute;left:2px;right:2px;border-radius:6px;background:
+    repeating-linear-gradient(45deg,#262b36 0 8px,#222631 8px 16px);
+    border:1px solid #313747;color:var(--muted);font-size:11px;padding:3px 6px;overflow:hidden;
+    cursor:grab;user-select:none}
+  .block:hover{border-color:#3d4658}
+  .block:active{cursor:grabbing}
+  .block.recurring{border-left:3px solid #586174}
+  .block.dragging{opacity:.7;border-style:dashed;z-index:18}
+  .block .bl{font-weight:600;color:#aab2c5}
+  .block .bbtns{position:absolute;top:2px;right:3px;display:flex;gap:3px;opacity:0}
+  .block:hover .bbtns{opacity:1}
+  .block .brec,.block .bdel{cursor:pointer;font-size:11px;line-height:1;width:17px;height:17px;
+    display:flex;align-items:center;justify-content:center;border-radius:4px;background:rgba(0,0,0,.3);color:#aab2c5}
+  .block .brec.on{color:#7ee787;background:rgba(63,185,80,.22)}
+  .block .bdel:hover{background:var(--danger);color:#fff}
+  .block .bgrip{position:absolute;left:0;right:0;bottom:0;height:7px;cursor:ns-resize}
+  .block .bgrip::after{content:"";position:absolute;left:50%;bottom:2px;width:22px;height:3px;
+    transform:translateX(-50%);border-radius:2px;background:rgba(255,255,255,.22)}
+
+  .sess{position:absolute;left:3px;right:3px;border-radius:8px;padding:5px 8px;overflow:hidden;
+    cursor:grab;user-select:none;border:1px solid rgba(255,255,255,.14);
+    box-shadow:0 2px 6px rgba(0,0,0,.35);color:#fff}
+  .sess.dragging{cursor:grabbing;opacity:.92;z-index:20;box-shadow:0 8px 22px rgba(0,0,0,.5)}
+  .sess.invalid{outline:2px solid var(--danger);outline-offset:-2px}
+  .sess .snm{font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sess .stime{font-size:11px;opacity:.92}
+  .sess .grip{position:absolute;left:0;right:0;bottom:0;height:8px;cursor:ns-resize}
+  .sess .grip::after{content:"";position:absolute;left:50%;bottom:2px;width:26px;height:3px;
+    transform:translateX(-50%);border-radius:2px;background:rgba(255,255,255,.5)}
+  .sess .del{position:absolute;top:2px;right:4px;font-size:13px;line-height:1;opacity:0;cursor:pointer}
+  .sess:hover .del{opacity:.85}
+
+  .nowline{position:absolute;left:0;right:0;height:2px;background:#ff5d5d;z-index:15;pointer-events:none}
+  .nowline::before{content:"";position:absolute;left:-4px;top:-3px;width:8px;height:8px;border-radius:50%;background:#ff5d5d}
+
+  /* modal */
+  .scrim{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;
+    justify-content:center;z-index:50}
+  .scrim.show{display:flex}
+  .modal{width:340px;background:var(--panel2);border:1px solid var(--line);border-radius:14px;
+    padding:18px;display:flex;flex-direction:column;gap:12px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+  .modal h3{margin:0;font-size:15px}
+  .row{display:flex;flex-direction:column;gap:5px}
+  .row label{font-size:12px;color:var(--muted)}
+  .swatches{display:flex;gap:8px;flex-wrap:wrap}
+  .sw{width:26px;height:26px;border-radius:50%;cursor:pointer;border:2px solid transparent}
+  .sw.sel{border-color:#fff;transform:scale(1.08)}
+  .dur{display:flex;align-items:center;gap:8px}
+  .dur input{width:72px;text-align:center}
+  .modal .actions{display:flex;gap:8px;margin-top:4px}
+  .modal .actions .spacer{flex:1}
+  .hint{font-size:12px;color:var(--muted)}
+</style>
+</head>
+<body>
+<header class="toolbar">
+  <span class="title">🗓️ Session Planner</span>
+  <button id="addSession" class="primary">+ Session</button>
+  <button id="addBlock">+ Blocked time</button>
+  <span class="spacer"></span>
+  <span class="rng">View
+    <select id="startHour"></select> – <select id="endHour"></select>
+  </span>
+  <button id="exportBtn">Export</button>
+  <button id="importBtn">Import</button>
+  <button id="clearBtn">Reset</button>
+</header>
+
+<div class="app">
+  <aside class="tray">
+    <h2>Unplaced sessions</h2>
+    <div id="trayList"></div>
+    <button id="addSession2">+ New session</button>
+    <p class="hint"><b>Sessions:</b> drag a card onto an open slot; drag it back here to un-place; drag the bottom handle to resize. Snaps to 5&nbsp;min; drops onto blocked time or another session are rejected.</p>
+    <p class="hint"><b>Block off time:</b> drag down on empty grid to paint a busy region. On a block, click <b>↻</b> to repeat it every day, <b>✕</b> to unblock, the bottom edge to resize, or drag it to move. Double-click to rename.</p>
+  </aside>
+
+  <main class="calendar">
+    <div class="cal-head" id="calHead"></div>
+    <div class="cal-body" id="calBody">
+      <div class="grid" id="grid">
+        <div class="time-axis" id="timeAxis"></div>
+        <div class="days-wrap" id="days"></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- modal -->
+<div class="scrim" id="scrim">
+  <div class="modal" id="modal"></div>
+</div>
+
+<input id="fileInput" type="file" accept="application/json" style="display:none">
+
+<script>
+"use strict";
+const DAYS = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+const PALETTE = ["#5b8def","#3fb950","#e3b341","#f78166","#bc8cff","#39c5cf","#db61a2","#9aa0ab"];
+const SNAP = 5;          // minutes
+const PXMIN = 1;         // px per minute (1h = 60px)
+const LS_KEY = "session-planner-v1";
+const uid = () => Math.random().toString(36).slice(2,9);
+const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
+const snap = m => Math.round(m/SNAP)*SNAP;
+const pad = n => String(n).padStart(2,"0");
+const fmt = m => `${pad(Math.floor(m/60)%24)}:${pad(m%60)}`;
+const durLabel = m => (m>=60?`${Math.floor(m/60)}h${m%60?` ${m%60}m`:""}`:`${m}m`);
+
+/* ---------- state ---------- */
+let state;
+function defaultState(){
+  const b=(label,day,sh,sm,dur)=>({id:uid(),label,day,startMin:sh*60+sm,durationMin:dur});
+  return {
+    settings:{startHour:6,endHour:24},
+    blocks:[
+      b("Sleep","all",23,0,60), b("Wake / morning","all",6,0,90),
+      b("Lunch","all",13,0,60), b("Dinner","all",19,30,60),
+      b("Break","all",16,0,30), b("Standup",0,9,30,30),
+    ],
+    sessions:[
+      {id:uid(),name:"Deep Work",color:PALETTE[0],durationMin:90,placement:null},
+      {id:uid(),name:"Reading",color:PALETTE[1],durationMin:45,placement:null},
+      {id:uid(),name:"Exercise",color:PALETTE[3],durationMin:60,placement:null},
+      {id:uid(),name:"Emails",color:PALETTE[7],durationMin:25,placement:null},
+      {id:uid(),name:"Project X",color:PALETTE[4],durationMin:120,placement:null},
+    ],
+  };
+}
+function load(){
+  try{const s=JSON.parse(localStorage.getItem(LS_KEY)); if(s&&s.sessions&&s.blocks&&s.settings) return s;}catch(e){}
+  return defaultState();
+}
+function save(){ try{localStorage.setItem(LS_KEY,JSON.stringify(state));}catch(e){} }
+
+/* ---------- geometry ---------- */
+const dayStartMin = ()=>state.settings.startHour*60;
+const dayEndMin   = ()=>state.settings.endHour*60;
+const totalMin    = ()=>dayEndMin()-dayStartMin();
+const minToY = m => (m-dayStartMin())*PXMIN;
+function activeBlocks(day){ return state.blocks.filter(b=>b.day==="all"||b.day===day); }
+function placedOn(day,exclude){ return state.sessions.filter(s=>s.placement&&s.placement.day===day&&s.id!==exclude); }
+function canPlace(day,start,dur,exclude){
+  const end=start+dur;
+  if(start<dayStartMin()||end>dayEndMin()) return false;
+  for(const b of activeBlocks(day)){ if(start<b.startMin+b.durationMin && b.startMin<end) return false; }
+  for(const s of placedOn(day,exclude)){ const ss=s.placement.startMin,se=ss+s.durationMin;
+    if(start<se && ss<end) return false; }
+  return true;
+}
+
+/* ---------- DOM refs ---------- */
+const $=s=>document.querySelector(s);
+const calHead=$("#calHead"), timeAxis=$("#timeAxis"), daysEl=$("#days"),
+      trayList=$("#trayList"), grid=$("#grid"), calBody=$("#calBody");
+const colEls=[];
+
+/* ---------- render ---------- */
+function render(){
+  // header
+  calHead.innerHTML='<div class="corner"></div>'+DAYS.map(d=>`<div class="dh">${d}</div>`).join("");
+  const h=totalMin()*PXMIN;
+  timeAxis.style.height=h+"px";
+  // hour labels
+  let ax="";
+  for(let hr=state.settings.startHour;hr<=state.settings.endHour;hr++){
+    ax+=`<div class="hl" style="top:${(hr*60-dayStartMin())*PXMIN}px">${pad(hr%24)}:00</div>`;
+  }
+  timeAxis.innerHTML=ax;
+  // day columns
+  daysEl.innerHTML="";
+  colEls.length=0;
+  for(let d=0;d<7;d++){
+    const col=document.createElement("div");
+    col.className="day-col"; col.style.height=h+"px"; col.dataset.day=d;
+    // drag on EMPTY grid time -> paint a new blocked region for this day
+    col.addEventListener("pointerdown",e=>{ if(e.target===col) startBlockDrag(e,{kind:"create",id:null,rday:d}); });
+    daysEl.appendChild(col); colEls.push(col);
+    // blocks (a recurring 'all' block renders in every column)
+    for(const b of activeBlocks(d)) col.appendChild(blockEl(b,d));
+    // placed sessions
+    for(const s of placedOn(d,null)){
+      col.appendChild(sessionEl(s));
+    }
+  }
+  renderTray();
+  save();
+}
+function sessionEl(s){
+  const el=document.createElement("div");
+  el.className="sess"; el.dataset.id=s.id;
+  el.style.top=minToY(s.placement.startMin)+"px";
+  el.style.height=(s.durationMin*PXMIN)+"px";
+  el.style.background=s.color;
+  const end=s.placement.startMin+s.durationMin;
+  el.innerHTML=`<div class="del" title="Remove">✕</div>
+    <div class="snm">${esc(s.name)}</div>
+    <div class="stime">${fmt(s.placement.startMin)}–${fmt(end)} · ${durLabel(s.durationMin)}</div>
+    <div class="grip" title="Resize"></div>`;
+  el.querySelector(".del").onclick=(e)=>{e.stopPropagation();deleteSession(s.id);};
+  el.addEventListener("pointerdown",e=>{
+    if(e.target.classList.contains("del"))return;
+    if(e.target.classList.contains("grip")) startDrag(e,{kind:"resize",id:s.id});
+    else startDrag(e,{kind:"move",id:s.id});
+  });
+  el.addEventListener("dblclick",()=>editSession(s.id));
+  return el;
+}
+function blockEl(b,rday){
+  const el=document.createElement("div");
+  const recurring=b.day==="all";
+  el.className="block"+(recurring?" recurring":"");
+  el.dataset.id=b.id; el.dataset.rday=rday;
+  el.style.top=minToY(b.startMin)+"px"; el.style.height=(b.durationMin*PXMIN)+"px";
+  el.innerHTML=`<div class="bbtns">
+      <div class="brec ${recurring?"on":""}" title="${recurring?"Repeats every day — click to make this day only":"One-off — click to repeat every day"}">↻</div>
+      <div class="bdel" title="Unblock">✕</div></div>
+    <div class="bl">${esc(b.label)}</div>
+    <div class="btime">${fmt(b.startMin)}–${fmt(b.startMin+b.durationMin)}</div>
+    <div class="bgrip" title="Resize"></div>`;
+  el.querySelector(".bdel").onclick=e=>{e.stopPropagation();state.blocks=state.blocks.filter(x=>x.id!==b.id);render();};
+  el.querySelector(".brec").onclick=e=>{e.stopPropagation();b.day=recurring?rday:"all";render();};
+  el.querySelector(".bgrip").addEventListener("pointerdown",e=>{e.stopPropagation();startBlockDrag(e,{kind:"resize",id:b.id,rday});});
+  el.addEventListener("pointerdown",e=>{
+    if(e.target.closest(".bbtns")||e.target.classList.contains("bgrip"))return;
+    startBlockDrag(e,{kind:"move",id:b.id,rday});
+  });
+  el.addEventListener("dblclick",e=>{e.stopPropagation();editBlock(b.id);});
+  return el;
+}
+function renderTray(){
+  const un=state.sessions.filter(s=>!s.placement);
+  if(!un.length){ trayList.innerHTML='<div class="tray-empty">All sessions placed.<br>Make a new one →</div>'; return; }
+  trayList.innerHTML="";
+  for(const s of un){
+    const c=document.createElement("div");
+    c.className="card"; c.style.background=s.color; c.dataset.id=s.id;
+    c.innerHTML=`<div class="nm">${esc(s.name)}</div><div class="du">${durLabel(s.durationMin)}</div>`;
+    c.addEventListener("pointerdown",e=>startDrag(e,{kind:"create",id:s.id}));
+    c.addEventListener("dblclick",()=>editSession(s.id));
+    trayList.appendChild(c);
+  }
+}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
+
+/* ---------- drag controller ---------- */
+let drag=null;
+function pointerToSlot(clientX,clientY){
+  const rect=daysEl.getBoundingClientRect();
+  const dayW=rect.width/7;
+  let day=clamp(Math.floor((clientX-rect.left)/dayW),0,6);
+  let min=dayStartMin()+(clientY-rect.top)/PXMIN;
+  return {day,min};
+}
+function overTray(clientX,clientY){
+  const r=trayList.closest("aside").getBoundingClientRect();
+  return clientX>=r.left&&clientX<=r.right&&clientY>=r.top&&clientY<=r.bottom;
+}
+function startDrag(e,opts){
+  e.preventDefault();
+  const s=state.sessions.find(x=>x.id===opts.id); if(!s)return;
+  const slot=pointerToSlot(e.clientX,e.clientY);
+  drag={
+    kind:opts.kind, id:s.id, dur:s.durationMin,
+    grabMin: opts.kind==="move"&&s.placement ? slot.min-s.placement.startMin : s.durationMin/2,
+    el:null, day:s.placement?s.placement.day:slot.day, start:s.placement?s.placement.startMin:dayStartMin(),
+  };
+  // a floating element we move; for move/resize reuse the existing DOM node
+  if(opts.kind==="create"){
+    drag.el=document.createElement("div"); drag.el.className="sess dragging";
+    drag.el.style.background=s.color; drag.el.style.left="3px"; drag.el.style.right="3px";
+    drag.el.innerHTML=`<div class="snm">${esc(s.name)}</div><div class="stime"></div>`;
+  }else{
+    drag.el=daysEl.querySelector(`.sess[data-id="${s.id}"]`);
+    drag.el.classList.add("dragging");
+  }
+  window.addEventListener("pointermove",onMove);
+  window.addEventListener("pointerup",onUp,{once:true});
+  onMove(e);
+}
+function onMove(e){
+  if(!drag)return;
+  const slot=pointerToSlot(e.clientX,e.clientY);
+  let day=drag.day, start=drag.start, dur=drag.dur;
+  if(drag.kind==="resize"){
+    dur=clamp(snap(slot.min-drag.start),SNAP,dayEndMin()-drag.start);
+  }else{ // move or create
+    day=slot.day;
+    start=clamp(snap(slot.min-drag.grabMin),dayStartMin(),dayEndMin()-dur);
+  }
+  drag.day=day; drag.start=start; drag.dur=dur;
+  const tray = drag.kind!=="resize" && overTray(e.clientX,e.clientY);
+  const ok = tray ? true : canPlace(day,start,dur,drag.id);
+  // position the element in the right column
+  const col=colEls[day];
+  if(drag.el.parentElement!==col && !tray) col.appendChild(drag.el);
+  drag.el.style.top=minToY(start)+"px";
+  drag.el.style.height=(dur*PXMIN)+"px";
+  drag.el.classList.toggle("invalid",!ok&&!tray);
+  drag.el.style.opacity = tray ? .4 : .92;
+  const st=drag.el.querySelector(".stime");
+  if(st) st.textContent = tray ? "release to un-place" : `${fmt(start)}–${fmt(start+dur)} · ${durLabel(dur)}`;
+  drag.valid=ok; drag.toTray=tray;
+}
+function onUp(e){
+  window.removeEventListener("pointermove",onMove);
+  if(!drag){return;}
+  const s=state.sessions.find(x=>x.id===drag.id);
+  if(s){
+    if(drag.toTray){ s.placement=null; }
+    else if(drag.valid){
+      s.durationMin=drag.dur;
+      s.placement={day:drag.day,startMin:drag.start};
+    }
+  }
+  if(drag.kind==="create" && drag.el.parentElement) drag.el.remove();
+  drag=null;
+  render();
+}
+
+/* ---------- block drag controller (create / move / resize) ---------- */
+let bdrag=null;
+function startBlockDrag(e,opts){
+  e.preventDefault();
+  const slot=pointerToSlot(e.clientX,e.clientY);
+  if(opts.kind==="create"){
+    const a=clamp(snap(slot.min),dayStartMin(),dayEndMin());
+    bdrag={kind:"create",rday:opts.rday,anchor:a,day:opts.rday,start:a,dur:SNAP};
+    const el=document.createElement("div"); el.className="block dragging";
+    el.innerHTML='<div class="bl">Busy</div><div class="btime"></div>';
+    colEls[opts.rday].appendChild(el); bdrag.el=el;
+  }else{
+    const b=state.blocks.find(x=>x.id===opts.id); if(!b)return;
+    bdrag={kind:opts.kind,id:b.id,rday:opts.rday,day:b.day,start:b.startMin,dur:b.durationMin,
+      grabMin:opts.kind==="move"?slot.min-b.startMin:0,
+      el:colEls[opts.rday].querySelector(`.block[data-id="${b.id}"][data-rday="${opts.rday}"]`)};
+    if(bdrag.el)bdrag.el.classList.add("dragging");
+  }
+  window.addEventListener("pointermove",onBMove);
+  window.addEventListener("pointerup",onBUp,{once:true});
+  onBMove(e);
+}
+function onBMove(e){
+  if(!bdrag||!bdrag.el)return;
+  const slot=pointerToSlot(e.clientX,e.clientY);
+  let day=bdrag.day,start=bdrag.start,dur=bdrag.dur;
+  if(bdrag.kind==="create"){
+    const cur=clamp(snap(slot.min),dayStartMin(),dayEndMin());
+    start=Math.min(bdrag.anchor,cur); dur=Math.max(SNAP,Math.abs(cur-bdrag.anchor));
+    if(start+dur>dayEndMin())dur=dayEndMin()-start;
+  }else if(bdrag.kind==="resize"){
+    dur=clamp(snap(slot.min-bdrag.start),SNAP,dayEndMin()-bdrag.start);
+  }else{ // move
+    start=clamp(snap(slot.min-bdrag.grabMin),dayStartMin(),dayEndMin()-dur);
+    if(bdrag.day!=="all")day=slot.day;
+  }
+  bdrag.day=day;bdrag.start=start;bdrag.dur=dur;
+  if(bdrag.kind==="move"&&bdrag.day!=="all"&&bdrag.el.parentElement!==colEls[day])colEls[day].appendChild(bdrag.el);
+  bdrag.el.style.top=minToY(start)+"px"; bdrag.el.style.height=(dur*PXMIN)+"px";
+  const t=bdrag.el.querySelector(".btime"); if(t)t.textContent=`${fmt(start)}–${fmt(start+dur)}`;
+}
+function onBUp(){
+  window.removeEventListener("pointermove",onBMove);
+  if(!bdrag)return;
+  if(bdrag.kind==="create"){
+    if(bdrag.dur>=SNAP)state.blocks.push({id:uid(),label:"Busy",day:bdrag.rday,startMin:bdrag.start,durationMin:bdrag.dur});
+    if(bdrag.el&&bdrag.el.parentElement)bdrag.el.remove();
+  }else{
+    const b=state.blocks.find(x=>x.id===bdrag.id);
+    if(b){b.startMin=bdrag.start;b.durationMin=bdrag.dur;if(bdrag.kind==="move"&&b.day!=="all")b.day=bdrag.day;}
+  }
+  bdrag=null;render();
+}
+
+/* ---------- create / edit ---------- */
+const scrim=$("#scrim"), modalEl=$("#modal");
+function openModal(html){ modalEl.innerHTML=html; scrim.classList.add("show"); }
+function closeModal(){ scrim.classList.remove("show"); }
+scrim.addEventListener("pointerdown",e=>{if(e.target===scrim)closeModal();});
+
+function swatchHtml(sel){return PALETTE.map(c=>`<div class="sw ${c===sel?"sel":""}" data-c="${c}" style="background:${c}"></div>`).join("");}
+function wireSwatches(){ modalEl.querySelectorAll(".sw").forEach(el=>el.onclick=()=>{
+  modalEl.querySelectorAll(".sw").forEach(x=>x.classList.remove("sel")); el.classList.add("sel");
+});}
+function pickedColor(){ const el=modalEl.querySelector(".sw.sel"); return el?el.dataset.c:PALETTE[0]; }
+
+function sessionForm(s){
+  const isNew=!s;
+  s=s||{name:"",color:PALETTE[0],durationMin:60};
+  openModal(`
+    <h3>${isNew?"New session":"Edit session"}</h3>
+    <div class="row"><label>Name</label><input id="mName" value="${esc(s.name)}" placeholder="Deep Work" autofocus></div>
+    <div class="row"><label>Colour</label><div class="swatches">${swatchHtml(s.color)}</div></div>
+    <div class="row"><label>Duration (5-min steps)</label>
+      <div class="dur"><button id="mDown">−</button><input id="mDur" type="number" min="5" step="5" value="${s.durationMin}"><span class="muted">min</span><button id="mUp">+</button></div></div>
+    <div class="actions">
+      ${isNew?"":'<button id="mDel" style="color:var(--danger)">Delete</button>'}
+      <span class="spacer"></span>
+      <button id="mCancel">Cancel</button>
+      <button id="mSave" class="primary">${isNew?"Add to tray":"Save"}</button>
+    </div>`);
+  wireSwatches();
+  const dur=$("#mDur");
+  const step=d=>{dur.value=Math.max(5,(parseInt(dur.value)||0)+d);};
+  $("#mUp").onclick=()=>step(5); $("#mDown").onclick=()=>step(-5);
+  $("#mCancel").onclick=closeModal;
+  $("#mName").focus();
+  $("#mSave").onclick=()=>{
+    const name=($("#mName").value||"Untitled").trim()||"Untitled";
+    const durationMin=Math.max(5,snap(parseInt(dur.value)||60));
+    const color=pickedColor();
+    if(isNew){ state.sessions.push({id:uid(),name,color,durationMin,placement:null}); }
+    else{ s.name=name; s.color=color; s.durationMin=durationMin; }
+    closeModal(); render();
+  };
+  if(!isNew) $("#mDel").onclick=()=>{ deleteSession(s.id); closeModal(); };
+}
+function editSession(id){ sessionForm(state.sessions.find(s=>s.id===id)); }
+function deleteSession(id){ state.sessions=state.sessions.filter(s=>s.id!==id); render(); }
+
+function blockForm(b){
+  const isNew=!b;
+  b=b||{label:"",day:"all",startMin:9*60,durationMin:60};
+  const dayOpts=`<option value="all"${b.day==="all"?" selected":""}>Every day</option>`+
+    DAYS.map((d,i)=>`<option value="${i}"${b.day===i?" selected":""}>${d}</option>`).join("");
+  openModal(`
+    <h3>${isNew?"Block off time":"Edit blocked time"}</h3>
+    <div class="row"><label>Label</label><input id="bLabel" value="${esc(b.label)}" placeholder="Sleep / Lunch / Break"></div>
+    <div class="row"><label>Day</label><select id="bDay">${dayOpts}</select></div>
+    <div class="row"><label>Start</label><input id="bStart" type="time" step="300" value="${fmt(b.startMin)}"></div>
+    <div class="row"><label>Duration</label>
+      <div class="dur"><input id="bDur" type="number" min="5" step="5" value="${b.durationMin}"><span class="muted">min</span></div></div>
+    <div class="actions">
+      ${isNew?"":'<button id="bDel" style="color:var(--danger)">Delete</button>'}
+      <span class="spacer"></span>
+      <button id="bCancel">Cancel</button>
+      <button id="bSave" class="primary">${isNew?"Add":"Save"}</button>
+    </div>`);
+  $("#bCancel").onclick=closeModal;
+  $("#bSave").onclick=()=>{
+    const label=($("#bLabel").value||"Blocked").trim()||"Blocked";
+    const [hh,mm]=$("#bStart").value.split(":").map(Number);
+    const startMin=snap(hh*60+mm);
+    const durationMin=Math.max(5,snap(parseInt($("#bDur").value)||60));
+    const dayv=$("#bDay").value; const day=dayv==="all"?"all":parseInt(dayv);
+    if(isNew){ state.blocks.push({id:uid(),label,day,startMin,durationMin}); }
+    else{ b.label=label; b.day=day; b.startMin=startMin; b.durationMin=durationMin; }
+    closeModal(); render();
+  };
+  if(!isNew) $("#bDel").onclick=()=>{ state.blocks=state.blocks.filter(x=>x.id!==b.id); closeModal(); render(); };
+}
+function editBlock(id){ blockForm(state.blocks.find(b=>b.id===id)); }
+
+/* ---------- toolbar ---------- */
+function fillHourSelects(){
+  const sh=$("#startHour"), eh=$("#endHour"); sh.innerHTML=""; eh.innerHTML="";
+  for(let h=0;h<=24;h++){
+    sh.insertAdjacentHTML("beforeend",`<option value="${h}"${h===state.settings.startHour?" selected":""}>${pad(h%24)}:00</option>`);
+    eh.insertAdjacentHTML("beforeend",`<option value="${h}"${h===state.settings.endHour?" selected":""}>${pad(h%24)}:00</option>`);
+  }
+  sh.onchange=()=>{state.settings.startHour=clamp(+sh.value,0,state.settings.endHour-1);fillHourSelects();render();};
+  eh.onchange=()=>{state.settings.endHour=clamp(+eh.value,state.settings.startHour+1,24);fillHourSelects();render();};
+}
+$("#addSession").onclick=()=>sessionForm(null);
+$("#addSession2").onclick=()=>sessionForm(null);
+$("#addBlock").onclick=()=>blockForm(null);
+$("#clearBtn").onclick=()=>{ if(confirm("Reset to the sample week? This clears your sessions & blocks.")){ state=defaultState(); fillHourSelects(); render(); } };
+$("#exportBtn").onclick=()=>{
+  const blob=new Blob([JSON.stringify(state,null,2)],{type:"application/json"});
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob);
+  a.download="session-plan.json"; a.click(); URL.revokeObjectURL(a.href);
+};
+$("#importBtn").onclick=()=>$("#fileInput").click();
+$("#fileInput").onchange=e=>{
+  const f=e.target.files[0]; if(!f)return; const r=new FileReader();
+  r.onload=()=>{ try{const s=JSON.parse(r.result); if(s.sessions&&s.blocks&&s.settings){state=s;fillHourSelects();render();} else alert("Not a valid plan file."); }catch(err){alert("Could not read file.");} };
+  r.readAsText(f); e.target.value="";
+};
+
+/* ---------- init ---------- */
+state=load();
+fillHourSelects();
+render();
+// scroll to ~08:00 on load
+calBody.scrollTop=Math.max(0,(8*60-dayStartMin())*PXMIN-40);
+</script>
+</body>
+</html>

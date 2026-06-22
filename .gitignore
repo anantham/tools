@@ -1,0 +1,5 @@
+# Syncthing debris (this tree lives in a Syncthing folder)
+*.sync-conflict-*
+~syncthing~*
+.stfolder/
+.DS_Store
