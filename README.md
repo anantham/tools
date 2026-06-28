@@ -1,6 +1,8 @@
 # tools
 
-Small standalone tools — mostly single self-contained files, no build step. Open and use.
+Small standalone tools. `session-planner` is a single self-contained file with no build step
+(open and use); `browser-llm` is a Python service with a setup step of its own, and
+`comic-pipeline` is a thin layer on top of it.
 
 ## session-planner
 
@@ -15,3 +17,32 @@ open time; block off recurring commitments (sleep, meals, breaks); everything sn
   every day, **✕** unblocks, the bottom edge resizes, drag the body to move it, double-click to rename.
 - **Persistence:** auto-saves to your browser's `localStorage`. Use Export / Import (JSON) to move a
   plan between machines or back it up.
+
+## browser-llm
+
+A tiny FastAPI factory that turns a prompt into a PNG by driving **logged-in Gemini / ChatGPT / Grok
+web sessions** through Playwright (no API keys — your own browser logins). Load-balances across
+accounts with per-lane queues, auto-retry, sign-out / rate-limit cooldowns, and self-sharpening ETAs.
+
+- **Setup:** `pip install -r browser-llm/requirements.txt && playwright install chromium`, then
+  `cp accounts.example.json accounts.json`, log each profile in once, and `python server.py`.
+- See `browser-llm/README.md` for the API, config, and the per-provider gotchas.
+- ⚠️ Automates logged-in third-party accounts (possible ToS conflict) — your own accounts, your own
+  risk; sessions live in `~/.atlas/browser-state/` and are never committed.
+
+## comic-pipeline
+
+A thin layer that turns `browser-llm` (the image engine) into a comic **pipeline**: write your
+storyboard as one JSON manifest, render every panel, and review the whole thing as a scrollable
+board or a flippable PDF.
+
+```
+write storyboard.json  →  python render.py  →  python board.py / pdf.py  →  review  →  fix prompts  →  repeat
+```
+
+- **`render.py`** — submits every panel in the manifest to a running browser-llm and downloads the
+  finished PNGs into `out/`.
+- **`board.py`** — manifest + `out/` → `board.html` (every panel, caption, note; click to zoom).
+- **`pdf.py`** — manifest + `out/` → `draft.pdf` (cover, page dividers, one panel per page).
+- **`manifest.schema.md`** is the panel format; **`example/storyboard.json`** is a 3-panel demo.
+- Requirements: Python 3.10+, `pillow`, and a running browser-llm. See `comic-pipeline/README.md`.

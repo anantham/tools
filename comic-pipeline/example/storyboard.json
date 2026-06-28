@@ -1,0 +1,29 @@
+{
+  "title": "The Cat Who Forgot — example storyboard",
+  "panels": [
+    {
+      "id": "1.1", "page": "1", "section": "Page 1 — morning",
+      "prompt": "Warm watercolor, soft dawn light. A small grey cat sitting on a windowsill, looking out at a quiet empty city street at sunrise. Tender, still, lived-in. Painted, not a photo. No text.",
+      "aspect": "landscape", "out": "p1-1.png",
+      "title": "the windowsill",
+      "caption": "teller — Every morning the cat forgot it had ever been afraid.",
+      "note": "establish: calm, warm, the cat alone but content"
+    },
+    {
+      "id": "1.2", "page": "1",
+      "prompt": "Warm watercolor. Close on a small grey cat's face, ears pricked, eyes wide, noticing something just off-frame with mild curiosity. Painted, not a photo. No text.",
+      "aspect": "portrait", "out": "p1-2.png",
+      "title": "something moves",
+      "caption": "(silent)",
+      "note": "the turn — curiosity, not fear yet"
+    },
+    {
+      "id": "1.3", "page": "1",
+      "prompt": "Warm watercolor. A small grey cat leaping down from a windowsill toward a bright sunbeam on a wooden floor, where a single white feather drifts in the light. Joyful motion. Painted, not a photo. No text.",
+      "aspect": "landscape", "out": "p1-3.png",
+      "title": "the chase",
+      "caption": "teller — It chose the feather. It always chose the feather.",
+      "note": "resolve: play over caution; warm close"
+    }
+  ]
+}

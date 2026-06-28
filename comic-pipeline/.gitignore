@@ -1,0 +1,12 @@
+# generated outputs — never commit
+out/
+board.html
+draft.pdf
+
+# python
+__pycache__/
+*.pyc
+
+# OS / Syncthing debris
+*.sync-conflict-*
+.DS_Store

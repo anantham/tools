@@ -1,0 +1,7 @@
+[
+  {"id": "gemini-1",  "provider": "gemini",  "profile": "gemini.google.com",   "label": "acct-a", "env": {"BLLM_BROWSER_HEADLESS": "0"}},
+  {"id": "gemini-2",  "provider": "gemini",  "profile": "gemini.google.com-2", "label": "acct-b", "env": {"BLLM_BROWSER_HEADLESS": "0"}},
+  {"id": "grok-1",    "provider": "grok",    "profile": "grok.com",            "label": "acct-a"},
+  {"id": "chatgpt-1", "provider": "chatgpt", "profile": "chatgpt.com",         "label": "acct-a"},
+  {"id": "chatgpt-2", "provider": "chatgpt", "profile": "chatgpt.com-2",       "label": "acct-b"}
+]

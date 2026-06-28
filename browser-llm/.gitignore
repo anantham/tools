@@ -1,0 +1,16 @@
+# NEVER commit live sessions, outputs, or your real account config
+accounts.json
+out/
+.timings.json
+failures.jsonl
+debug/
+
+# python
+__pycache__/
+*.pyc
+
+# Syncthing / OS debris
+*.sync-conflict-*
+~syncthing~*
+.stfolder/
+.DS_Store
