@@ -46,3 +46,17 @@ write storyboard.json  →  python render.py  →  python board.py / pdf.py  →
 - **`pdf.py`** — manifest + `out/` → `draft.pdf` (cover, page dividers, one panel per page).
 - **`manifest.schema.md`** is the panel format; **`example/storyboard.json`** is a 3-panel demo.
 - Requirements: Python 3.10+, `pillow`, and a running browser-llm. See `comic-pipeline/README.md`.
+
+## threadreels
+
+Tweet thread → narrated, captioned 9:16 video. Ten plain-Python tools around one idea:
+**write and record the narration first, then build the edit against its word timings.**
+Forced alignment (`plan_timeline.py`) converts the VO into the source clip's clock;
+`build_sequence.py` cuts passages from many AI-generated takes via a text EDL ("there
+are no failed takes, only passages"); `reel_finish.py` piecewise-retimes so each visual
+lands on the phrase that names it, burns captions, normalises loudness, and refuses to
+render a picture shorter than its narration. Plus: a shot library and a prompt-forensics
+page (every instruction scored against the footage it produced), a generated arc
+document that cannot go stale, and a localhost voice-enrollment page with a
+transcript-match score. See `threadreels/README.md` for the layout contract and deps
+(ffmpeg, mlx-audio, stable-ts).
