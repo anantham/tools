@@ -1,5 +1,10 @@
 # threadreels — tweet thread → narrated vertical video
 
+> **Migration status:** the flat scripts below are the original public extraction. A
+> package foundation now lives in `src/threadreels/`; current private improvements are
+> being promoted into it one reviewed subsystem at a time. See `EXTRACTION.md` for the
+> boundary. The package contains no production scripts, prompts, voices or account data.
+
 Ten small tools that together turn a written thread into captioned, voice-narrated
 9:16 video, using AI video generation for footage and forced alignment to keep
 words and pictures in lockstep. Extracted from a working pipeline (the living copy
@@ -33,6 +38,20 @@ The design lessons these encode, hard-won:
 | `build_arc_doc.py` | compile the whole arc (scripts, prompts, EDLs, sourced descriptions) into one document from the canonical files — generated, never hand-edited, never stale |
 | `parse_thread.py` | split a verbatim thread into posts, hash them, flag reels built on since-edited text |
 | `enroll_voices.py` | localhost voice-recording page: teleprompter with script picker, record/review/keep in the browser, takes converted to 24 kHz WAV with an STT transcript-match score |
+
+## Package foundation
+
+Python 3.11+ projects can install this subdirectory as a package. The first public API
+defines a safe project configuration and a provider interface; the media tools above
+will move behind that API incrementally.
+
+```bash
+python -m pip install -e ./threadreels
+threadreels validate threadreels/example/threadreels.toml
+```
+
+`threadreels.toml` owns reel identity, ordering and project paths. Private productions
+keep their scripts, shot plans and provider credentials in their own repositories.
 
 ## Expected layout
 

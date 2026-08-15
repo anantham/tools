@@ -60,3 +60,7 @@ page (every instruction scored against the footage it produced), a generated arc
 document that cannot go stale, and a localhost voice-enrollment page with a
 transcript-match score. See `threadreels/README.md` for the layout contract and deps
 (ffmpeg, mlx-audio, stable-ts).
+
+The reusable engine is now being consolidated behind an installable Python package and
+reviewed public/private boundary. The original scripts remain available while subsystems
+move incrementally; see `threadreels/EXTRACTION.md` for status and safety rules.

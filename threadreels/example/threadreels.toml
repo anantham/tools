@@ -1,0 +1,17 @@
+[project]
+name = "Public-domain demo"
+
+[paths]
+voice = "vo"
+prompts = "prompts"
+raw = "raw"
+edls = "edls"
+captions = "captions"
+output = "publish"
+
+[[reels]]
+id = "opening"
+title = "An opening reel"
+arc = "demo"
+order = 1
+script = "vo/opening.txt"
